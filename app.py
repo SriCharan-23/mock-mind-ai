@@ -24,6 +24,8 @@ import re
 import json
 import uuid
 import functools
+import html
+import html.parser
 import traceback
 from collections import OrderedDict
 
@@ -71,21 +73,29 @@ GEMINI_EMBED_URL = (
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
 
-supabase: "Client | None" = None  # type: ignore
-if create_client and SUPABASE_URL and SUPABASE_KEY:
+def _initialize_supabase_client(url: str, key: str):
+    """Create a Supabase client without the incompatible custom options object."""
+    if not create_client or not url or not key:
+        return None
+
     try:
-        # IMPORTANT FIX: the default supabase-py client options spin up a
-        # background auto-refresh thread that calls signal.signal(), which
-        # raises `ValueError: signal only works in main thread of the main
-        # interpreter` as soon as Flask's reloader/worker threads touch it.
-        # That crash is what surfaces to users as a generic "authentication
-        # error" on login/signup. A server-side client never needs browser-
-        # style session auto-refresh or persistence, so both are disabled.
-        client_options = ClientOptions(auto_refresh_token=False, persist_session=False)
-        supabase = create_client(SUPABASE_URL, SUPABASE_KEY, options=client_options)
+        # The custom ClientOptions object is not compatible with the current
+        # supabase package layout in this environment, so prefer the default
+        # client initialization path for a server-side Flask app.
+        return create_client(url, key)
+    except AttributeError:
+        traceback.print_exc()
+        try:
+            return create_client(url, key)
+        except Exception:
+            traceback.print_exc()
+            return None
     except Exception:
         traceback.print_exc()
-        supabase = None
+        return None
+
+
+supabase: "Client | None" = _initialize_supabase_client(SUPABASE_URL, SUPABASE_KEY)  # type: ignore
 
 app = Flask(__name__)
 CORS(app)
@@ -199,6 +209,76 @@ def extract_text(file_storage) -> str:
         return extract_text_from_txt(file_storage.stream)
     else:
         raise ValueError("Unsupported file type")
+
+
+class _HTMLTextExtractor(html.parser.HTMLParser):
+    """Extracts visible text from an HTML document while ignoring scripts/styles."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip_depth = 0
+        self._block_tags = {
+            "p",
+            "div",
+            "section",
+            "article",
+            "li",
+            "ul",
+            "ol",
+            "table",
+            "tr",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "br",
+        }
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in {"script", "style", "noscript"}:
+            self._skip_depth += 1
+            return
+        if self._skip_depth > 0:
+            return
+        if tag in self._block_tags and self.parts and not self.parts[-1].endswith("\n"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in {"script", "style", "noscript"} and self._skip_depth > 0:
+            self._skip_depth -= 1
+            return
+        if self._skip_depth > 0:
+            return
+        if tag in self._block_tags and self.parts and not self.parts[-1].endswith("\n"):
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if self._skip_depth > 0:
+            return
+        text = data.strip()
+        if not text:
+            return
+        if self.parts and not self.parts[-1].endswith((" ", "\n")):
+            self.parts.append(" ")
+        self.parts.append(text)
+
+    def get_text(self) -> str:
+        text = "".join(self.parts)
+        text = re.sub(r"\n{3,}", "\n\n", text)
+        text = re.sub(r"[ \t]*\n[ \t]*", "\n", text)
+        return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def extract_text_from_html(html_text: str) -> str:
+    parser = _HTMLTextExtractor()
+    parser.feed(html_text)
+    parser.close()
+    return parser.get_text()
 
 
 # ---------------------------------------------------------------------------
@@ -672,73 +752,91 @@ def upload():
 @app.route("/api/ingest/link", methods=["POST"])
 @require_auth
 def ingest_link():
-    """PLACEHOLDER for the dashboard's "Link" card.
+    """Fetches a URL, extracts readable text, indexes it for RAG, and returns
+    the same shape used by file uploads so the frontend can use it immediately."""
+    body = request.get_json(force=True, silent=True) or {}
+    url = (body.get("url") or "").strip()
 
-    TODO: implement real link ingestion. A minimal version looks like:
+    if not url:
+        return jsonify({"error": "Please provide a URL."}), 400
 
-        body = request.get_json(force=True, silent=True) or {}
-        url = (body.get("url") or "").strip()
-        if not url:
-            return jsonify({"error": "Please provide a URL."}), 400
+    try:
+        response = requests.get(
+            url,
+            timeout=20,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        return jsonify({"error": f"Could not fetch that URL: {exc}"}), 400
 
-        # 1. Fetch the page server-side (add a `requests` timeout + size cap).
-        # 2. Strip it down to readable text only, e.g. with the
-        #    `trafilatura` package (`pip install trafilatura`):
-        #        import trafilatura
-        #        downloaded = trafilatura.fetch_url(url)
-        #        text = trafilatura.extract(downloaded) or ""
-        #    (BeautifulSoup + a manual tag denylist also works.)
-        # 3. Reuse the exact same RAG indexing already used by /api/upload:
-        #        chunks = chunk_text(text)
-        #        embeddings = embed_texts(chunks)
-        #        doc_id = _store_document({
-        #            "user_id": g.user.id, "filename": url,
-        #            "full_text": text, "chunks": chunks, "embeddings": embeddings,
-        #        })
-        # 4. Return the same shape /api/upload returns so script.js needs
-        #    no changes once this is live:
-        #        return jsonify({
-        #            "document_id": doc_id, "filename": url,
-        #            "char_count": len(text), "chunk_count": len(chunks),
-        #            "rag_enabled": bool(embeddings),
-        #        })
-    """
+    content_type = (response.headers.get("content-type") or "").lower()
+    if "text/html" in content_type or "application/xhtml+xml" in content_type:
+        text = extract_text_from_html(response.text)
+    else:
+        text = response.text
+
+    text = (text or "").strip()
+    if len(text) < 50:
+        return jsonify({"error": "Could not extract enough readable text from that URL."}), 400
+
+    try:
+        chunks = chunk_text(text)
+        embeddings = embed_texts(chunks)
+        doc_id = _store_document({
+            "user_id": g.user.id,
+            "filename": url,
+            "full_text": text,
+            "chunks": chunks,
+            "embeddings": embeddings,
+        })
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"error": f"Failed to ingest link: {exc}"}), 500
+
     return jsonify({
-        "error": "Link ingestion isn't implemented on the backend yet. "
-                 "See the TODO in app.py's ingest_link() route."
-    }), 501
+        "document_id": doc_id,
+        "filename": url,
+        "char_count": len(text),
+        "chunk_count": len(chunks),
+        "rag_enabled": bool(embeddings),
+    })
 
 
 @app.route("/api/ingest/text", methods=["POST"])
 @require_auth
 def ingest_text():
-    """PLACEHOLDER for the dashboard's "Text" card.
+    """Accepts pasted text, indexes it for RAG, and returns the same shape
+    used by file uploads so the frontend can start generating tests."""
+    body = request.get_json(force=True, silent=True) or {}
+    text = (body.get("text") or "").strip()
 
-    TODO: implement real text ingestion. This one needs no extraction step,
-    so it's the simplest of the three sources:
+    if not text:
+        return jsonify({"error": "Please provide some text to ingest."}), 400
+    if len(text) < 50:
+        return jsonify({"error": "Please provide at least a few sentences of text."}), 400
 
-        body = request.get_json(force=True, silent=True) or {}
-        text = (body.get("text") or "").strip()
-        if len(text) < 50:
-            return jsonify({"error": "Please provide more text."}), 400
-
+    try:
         chunks = chunk_text(text)
         embeddings = embed_texts(chunks)
         doc_id = _store_document({
-            "user_id": g.user.id, "filename": "Pasted text",
-            "full_text": text, "chunks": chunks, "embeddings": embeddings,
+            "user_id": g.user.id,
+            "filename": "Pasted text",
+            "full_text": text,
+            "chunks": chunks,
+            "embeddings": embeddings,
         })
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"error": f"Failed to ingest text: {exc}"}), 500
 
-        return jsonify({
-            "document_id": doc_id, "filename": "Pasted text",
-            "char_count": len(text), "chunk_count": len(chunks),
-            "rag_enabled": bool(embeddings),
-        })
-    """
     return jsonify({
-        "error": "Text ingestion isn't implemented on the backend yet. "
-                 "See the TODO in app.py's ingest_text() route."
-    }), 501
+        "document_id": doc_id,
+        "filename": "Pasted text",
+        "char_count": len(text),
+        "chunk_count": len(chunks),
+        "rag_enabled": bool(embeddings),
+    })
 
 
 @app.route("/api/chat", methods=["POST"])
@@ -784,7 +882,7 @@ formatting unless it genuinely helps), and keep it focused rather than long."""
         return jsonify({"error": str(exc)}), 502
 
     # Best-effort chat history logging. Non-fatal: the `chat_messages` table
-    # is created by supabase_migrations_v2.sql — until you run that, these
+    # is created by supabase_migrations_v2.sql - until you run that, these
     # inserts just fail silently and the chat still works fine either way.
     try:
         supabase.table("chat_messages").insert([
@@ -822,7 +920,7 @@ def generate():
 
     doc = DOCUMENT_STORE.get(document_id)
     if not doc or doc["user_id"] != g.user.id:
-        return jsonify({"error": "Please upload a document first (or re-upload — it may have expired)."}), 400
+        return jsonify({"error": "Please upload a document first (or re-upload - it may have expired)."}), 400
 
     query = retrieval_query_for(level, exam_type)
     source_text = retrieve_relevant_chunks(doc, query)
