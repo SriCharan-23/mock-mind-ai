@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MockMind-AI — Instant Mock Tests from Your Study Material</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="grain-overlay"></div>
+
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-mark">MM</span>
+    <span class="brand-name">Mock<em>Mind-AI</em></span>
+  </div>
+  <p class="brand-tagline" id="brand-tagline">Turn dense study materials into instant mock tests</p>
+  <div class="header-actions" id="header-actions">
+    <button class="btn-logout" id="landing-login-btn" type="button">Log in</button>
+    <button class="btn-primary btn-nav-cta" id="landing-signup-btn" type="button">Get Started — It's Free</button>
+  </div>
+  <div class="user-badge" id="user-badge" hidden>
+    <span class="user-avatar" id="user-avatar">A</span>
+    <span class="user-name" id="user-name">—</span>
+    <button class="btn-logout" id="logout-btn" type="button">Log out</button>
+  </div>
+</header>
+
+<!-- ================= LANDING ================= -->
+<main id="landing-main">
+  <section class="panel hero landing-hero">
+    <div class="hero-copy">
+      <span class="eyebrow">100% free · no credit card, ever</span>
+      <h1>Meet MockMind-AI: turn dense study materials into instant interactive mock tests.</h1>
+      <p class="hero-sub">Upload a PDF, paste a link, or drop in your notes. Our retrieval-augmented AI reads it, finds what actually matters, and writes a real graded test in seconds.</p>
+      <div class="landing-hero-actions">
+        <button class="btn-primary" id="landing-hero-cta" type="button">
+          <span class="btn-label">Get Started — It's Free</span>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <a href="#how-it-works" class="landing-link">See how it works ↓</a>
+      </div>
+    </div>
+    <div class="free-stamp" aria-hidden="true">
+      <span>100%<br>FREE</span>
+    </div>
+  </section>
+
+  <section class="panel how-it-works" id="how-it-works">
+    <span class="eyebrow">How it works</span>
+    <h2 class="how-heading">Four steps. Zero cost. That's the whole app.</h2>
+    <div class="steps-grid">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <h3>Sign up</h3>
+        <p>Create a free account in seconds — no card, no trial limits, ever.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <h3>Upload content</h3>
+        <p>Bring a file, paste a link, or paste raw notes — whatever you've got.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <h3>Let AI process</h3>
+        <p>A RAG pipeline chunks, embeds, and retrieves the passages that matter most.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">04</span>
+        <h3>Take the mock test</h3>
+        <p>Answer interactively, get graded instantly, and review explanations.</p>
+      </div>
+    </div>
+    <p class="free-note">MockMind-AI is 100% free — every feature, no upgrade prompts, no hidden tiers.</p>
+  </section>
+</main>
+
+<!-- ================= AUTH ================= -->
+<main id="auth-main" hidden>
+<button class="auth-back" id="auth-back-btn" type="button">← Back</button>
+<section class="panel auth-panel" id="auth-section">
+  <div class="auth-tabs" role="tablist">
+    <button type="button" class="auth-tab active" data-tab="login">Log in</button>
+    <button type="button" class="auth-tab" data-tab="signup">Sign up</button>
+  </div>
+
+  <form id="login-form" class="auth-form">
+    <span class="eyebrow">Welcome back</span>
+    <h2 class="auth-heading">Log in to MockMind-AI</h2>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="login-email" required autocomplete="email">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-password" required autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn-primary btn-auth-submit">
+      <span class="btn-label">Log in</span>
+    </button>
+    <p class="error-msg" id="login-error" hidden></p>
+  </form>
+
+  <form id="signup-form" class="auth-form" hidden>
+    <span class="eyebrow">First time here</span>
+    <h2 class="auth-heading">Create your account</h2>
+    <div class="field">
+      <label>Full name</label>
+      <input type="text" id="signup-name" required autocomplete="name">
+    </div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="signup-email" required autocomplete="email">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="signup-password" required autocomplete="new-password" minlength="6">
+      <p class="field-hint">At least 6 characters.</p>
+    </div>
+    <button type="submit" class="btn-primary btn-auth-submit">
+      <span class="btn-label">Create account</span>
+    </button>
+    <p class="error-msg" id="signup-error" hidden></p>
+    <p class="success-msg" id="signup-success" hidden></p>
+  </form>
+</section>
+</main>
+
+<main id="app-main" hidden>
+
+  <!-- ================= DASHBOARD HOME ================= -->
+  <section class="panel dashboard-home" id="dashboard-home">
+    <h1 class="dashboard-greeting">Welcome to MockMind-AI, <span id="greet-name">there</span></h1>
+    <p class="hero-sub">Pick a source below and MockMind-AI will turn it into a mock test.</p>
+
+    <div class="option-grid">
+      <button class="option-card" id="card-file" type="button">
+        <span class="option-icon">📄</span>
+        <h3>File</h3>
+        <p>Upload a PDF, DOCX, or TXT file</p>
+      </button>
+      <button class="option-card" id="card-link" type="button">
+        <span class="option-icon">🔗</span>
+        <h3>Link</h3>
+        <p>Paste a URL to study material</p>
+      </button>
+      <button class="option-card" id="card-text" type="button">
+        <span class="option-icon">📝</span>
+        <h3>Text</h3>
+        <p>Paste notes or raw text directly</p>
+      </button>
+    </div>
+  </section>
+
+  <!-- ================= HERO / UPLOAD ================= -->
+  <section class="panel hero" id="upload-section" hidden>
+    <div class="hero-copy">
+      <span class="eyebrow">Step 1 — Source material</span>
+      <h1>Drop in your notes.<br>Walk out with a test.</h1>
+      <p class="hero-sub">Upload a PDF, Word doc, or plain text file. MockMind-AI reads it, then writes fresh questions calibrated to the difficulty and format you choose — no two runs the same.</p>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="file-input" accept=".pdf,.docx,.txt" hidden>
+      <div class="dropzone-inner">
+        <svg class="dz-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 6v24m0-24 9 9m-9-9-9 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 32v4a6 6 0 0 0 6 6h20a6 6 0 0 0 6-6v-4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <p class="dz-title">Drag a file here, or <span class="dz-browse">browse</span></p>
+        <p class="dz-hint">PDF · DOCX · TXT — up to 15MB</p>
+      </div>
+      <div class="dropzone-file" id="dropzone-file" hidden>
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" stroke="currentColor" stroke-width="2"/><path d="M14 2v6h6" stroke="currentColor" stroke-width="2"/></svg>
+        <div>
+          <p class="file-name" id="file-name">document.pdf</p>
+          <p class="file-meta" id="file-meta">Extracting text…</p>
+        </div>
+        <button class="file-clear" id="file-clear" type="button" aria-label="Remove file">×</button>
+      </div>
+    </div>
+
+    <p class="error-msg" id="upload-error" hidden></p>
+  </section>
+
+  <!-- ================= CONFIG ================= -->
+  <section class="panel config" id="config-section" hidden>
+    <span class="eyebrow">Step 2 — Shape the test</span>
+
+    <div class="config-grid">
+
+      <div class="field">
+        <label>Test title</label>
+        <input type="text" id="test-title" placeholder="e.g. Chapter 4 — Cell Biology" maxlength="80">
+      </div>
+
+      <div class="field">
+        <label>Difficulty level</label>
+        <div class="segmented" id="level-select" role="tablist">
+          <button type="button" class="seg-btn active" data-value="beginner">Beginner</button>
+          <button type="button" class="seg-btn" data-value="intermediate">Intermediate</button>
+          <button type="button" class="seg-btn" data-value="advanced">Advanced</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Question format</label>
+        <div class="segmented" id="type-select" role="tablist">
+          <button type="button" class="seg-btn active" data-value="mcq">Multiple Choice</button>
+          <button type="button" class="seg-btn" data-value="short_answer">Short Answer</button>
+          <button type="button" class="seg-btn" data-value="fill_blank">Fill in the Blank</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Number of questions — <span id="qcount-label">5</span></label>
+        <input type="range" id="qcount" min="3" max="15" value="5" step="1">
+      </div>
+
+    </div>
+
+    <button class="btn-primary btn-generate" id="generate-btn" disabled>
+      <span class="btn-label">Generate mock test</span>
+      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <p class="error-msg" id="generate-error" hidden></p>
+  </section>
+
+  <!-- ================= LOADING ================= -->
+  <section class="panel loading-panel" id="loading-section" hidden>
+    <div class="stamp-spinner"><span class="pen-tip"></span></div>
+    <p class="loading-text">Writing your questions<span class="dots"><span>.</span><span>.</span><span>.</span></span></p>
+    <p class="loading-sub">Gemini is reading your material and drafting the exam.</p>
+  </section>
+
+  <!-- ================= TEST ================= -->
+  <section class="panel test-panel" id="test-section" hidden>
+    <div class="test-header">
+      <div>
+        <span class="eyebrow" id="test-eyebrow">Beginner · Multiple Choice</span>
+        <h2 id="test-title-display">Mock Test</h2>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <span class="progress-label" id="progress-label">0 / 5 answered</span>
+      </div>
+    </div>
+
+    <div id="questions-container" class="questions-container"></div>
+
+    <button class="btn-primary btn-submit" id="submit-btn">
+      <span class="btn-label">Submit answers</span>
+    </button>
+  </section>
+
+  <!-- ================= RESULTS ================= -->
+  <section class="panel results-panel" id="results-section" hidden>
+    <div class="results-header">
+      <div class="stamp-mark" id="stamp-mark"></div>
+      <div>
+        <span class="eyebrow">Graded</span>
+        <h2 id="results-title">Your results</h2>
+        <p class="results-score" id="results-score">—</p>
+      </div>
+    </div>
+
+    <div id="results-container" class="results-container"></div>
+
+    <button class="btn-secondary" id="restart-btn">Generate another test</button>
+  </section>
+
+  <!-- ================= ASK AI ASSISTANT ================= -->
+  <div class="chat-log" id="chat-log" hidden></div>
+  <div class="ask-bar">
+    <select id="ask-mode" class="ask-mode">
+      <option value="default" selected>Default</option>
+      <option value="explain">Explain</option>
+      <option value="summarize">Summarize</option>
+      <option value="quiz_me">Quiz me</option>
+    </select>
+    <input type="text" id="ask-input" class="ask-input" placeholder="Ask AI assistant...">
+    <button class="ask-icon-btn ask-send" id="ask-send-btn" type="button" title="Send">➤</button>
+  </div>
+
+</main>
+
+<!-- ================= LINK MODAL ================= -->
+<div class="modal-overlay hidden" id="link-modal">
+  <div class="panel modal-card">
+    <button class="modal-close" data-close-modal type="button">&times;</button>
+    <span class="eyebrow">Paste a link</span>
+    <h2 class="auth-heading">Add study material from a URL</h2>
+    <p class="hero-sub" style="margin-bottom:20px;">Drop in a URL to an article, blog post, or online reading — MockMind-AI will pull the content and build a test from it.</p>
+    <form id="link-form">
+      <div class="field">
+        <label>URL</label>
+        <input type="url" id="link-input" placeholder="https://example.com/article" required>
+      </div>
+      <p class="error-msg" id="link-error" hidden></p>
+      <button type="submit" class="btn-primary btn-auth-submit">
+        <span class="btn-label">Process link</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ================= TEXT MODAL ================= -->
+<div class="modal-overlay hidden" id="text-modal">
+  <div class="panel modal-card modal-card-wide">
+    <button class="modal-close" data-close-modal type="button">&times;</button>
+    <span class="eyebrow">Paste some text</span>
+    <h2 class="auth-heading">Add study material from text</h2>
+    <p class="hero-sub" style="margin-bottom:20px;">Paste lecture notes, a summary, or any raw text — MockMind-AI will build a test straight from it.</p>
+    <form id="text-form">
+      <div class="field">
+        <label>Your notes</label>
+        <textarea id="text-input" class="q-textarea" rows="10" placeholder="Paste your notes here..." required></textarea>
+      </div>
+      <p class="error-msg" id="text-error" hidden></p>
+      <button type="submit" class="btn-primary btn-auth-submit">
+        <span class="btn-label">Process text</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <p>Built with Flask · Supabase · Gemini — questions are generated fresh from your own material each time. MockMind-AI is completely free to use.</p>
+</footer>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
